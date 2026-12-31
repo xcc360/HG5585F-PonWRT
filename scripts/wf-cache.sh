@@ -73,16 +73,17 @@ if os.path.isdir(feeds_dir):
                 pkg.update(f'feed:{name}={rev}'.encode())
             except Exception:
                 pass
-for rel in ('configs/hg5585f-ct.config', 'packages-required.txt'):
+for rel in ('configs/hg5585f-ct.config', 'packages-required.txt',
+            'scripts/diy-part1.sh', 'scripts/diy-part2.sh', 'scripts/wf-configure.sh'):
     p = os.path.join(ws, rel)
     if os.path.isfile(p):
         pkg.update(rel.encode())
         with open(p, 'rb') as fh:
             pkg.update(hashlib.sha256(fh.read()).digest())
-for d in ('scripts', 'files'):
-    p = os.path.join(ws, d)
-    if os.path.isdir(p):
-        pkg.update(d.encode()); pkg.update(dir_hash(p).encode())
+# 仅 files/ 与构建输入受影响；wf-build.sh 等 CI 脚本不参与 key，避免改断言就全量重编
+p = os.path.join(ws, 'files')
+if os.path.isdir(p):
+    pkg.update(b'files'); pkg.update(dir_hash(p).encode())
 
 print(tc.hexdigest()[:12], pkg.hexdigest()[:12])
 PY

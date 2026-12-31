@@ -108,7 +108,9 @@ jobs:
             ${{ env.BUILD_ROOT }}/staging_dir/hostpkg
             ${{ env.BUILD_ROOT }}/staging_dir/toolchain
           key: ${{ steps.cachekeys.outputs.KEY }}-${{ github.run_id }}
-          restore-keys: ${{ steps.cachekeys.outputs.PREFIX }}
+          restore-keys: |
+            ${{ steps.cachekeys.outputs.PREFIX }}
+            hg5585f-ct-build-
 
       - name: Restore ccache & dl
         uses: actions/cache/restore@v4
