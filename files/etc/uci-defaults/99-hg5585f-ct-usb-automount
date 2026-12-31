@@ -1,0 +1,16 @@
+#!/bin/sh
+# HG5585F-CT 首启统一：开启 USB 存储热插拔自动挂载。
+# 只改 config global，不碰用户已有的 config mount 条目。
+cfg=/etc/config/fstab
+[ -f "$cfg" ] || exit 0
+uci -q get fstab.@global[0] >/dev/null 2>&1 || {
+  uci add fstab global >/dev/null 2>&1
+}
+uci -q set fstab.@global[0].anon_mount='1'
+uci -q set fstab.@global[0].auto_mount='1'
+uci -q set fstab.@global[0].anon_swap='0'
+uci -q set fstab.@global[0].auto_swap='1'
+uci -q set fstab.@global[0].check_fs='0'
+uci -q commit fstab
+/etc/init.d/blockd enable >/dev/null 2>&1 || true
+exit 0

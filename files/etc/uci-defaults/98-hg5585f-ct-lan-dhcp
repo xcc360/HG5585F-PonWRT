@@ -1,0 +1,26 @@
+#!/bin/sh
+# HG5585F-CT 首启统一：LAN 192.168.1.1/24 + 显式启用 dnsmasq DHCPv4。
+# 参考 xcc360/PT1570-R10-Actions 的 98-pt15xx-lan-dhcp。
+# 不带掩码的 ipaddr 会被 netifd 按 /32 配置，导致 DHCPv4 起不来，必须显式带 /24。
+
+[ -f /etc/config/network ] && {
+  lan_ip=$(uci -q get network.lan.ipaddr)
+  case "$lan_ip" in
+    ''|192.168.1.1|192.168.1.1/24|192.168.2.1|192.168.2.1/24|192.168.10.1|192.168.10.1/24)
+      uci -q set network.lan.ipaddr='192.168.1.1/24'
+      uci -q commit network ;;
+    */*) : ;;
+    *)   uci -q set network.lan.ipaddr="$lan_ip/24"; uci -q commit network ;;
+  esac
+}
+
+[ -f /etc/config/dhcp ] || exit 0
+uci -q get dhcp.lan >/dev/null 2>&1 || exit 0
+uci set dhcp.lan.dhcpv4='server'
+uci set dhcp.lan.dynamicdhcp='1'
+uci set dhcp.lan.force='1'
+uci set dhcp.lan.start='100'
+uci set dhcp.lan.limit='150'
+uci set dhcp.lan.leasetime='12h'
+uci commit dhcp
+exit 0

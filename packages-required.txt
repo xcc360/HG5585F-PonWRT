@@ -1,0 +1,49 @@
+# 强制包清单：defconfig 后逐项断言 CONFIG_PACKAGE_<name>=y
+# 只保留上游 pbs05/ponwrt、ImmortalWrt feeds 或本仓注入包中确实存在的符号。
+# -*- WiFi 加速（WED + MT7916 98K RX NPU offload） -*-
+airoha-en7581-npu-firmware
+airoha-en7581-mt7916-npu-firmware
+kmod-mt76-core
+kmod-mt76-connac
+kmod-mt7915e
+kmod-mt7916-firmware
+kmod-mac80211
+kmod-cfg80211
+wpad-openssl
+kmod-nft-offload
+kmod-nf-flow
+kmod-nf-conntrack-bridge
+kmod-tcp-bbr
+kmod-nft-fullcone
+# -*- PON / 光模块 / IPTV -*-
+kmod-airoha-xpon
+kmod-airoha-pon-frontend
+kmod-airoha-paged-bosa
+airoha-pond
+airoha-ponctl
+luci-app-pon
+luci-app-iptv
+luci-app-rtp2httpd
+rtp2httpd
+kmod-phy-maxlinear
+# -*- LuCI / 中文 / 状态页 -*-
+luci
+luci-base
+luci-theme-argon
+luci-app-airoha-npu
+luci-i18n-airoha-npu-zh-cn
+luci-app-tailscale-community
+tailscale
+# -*- 系统 / 工具 / FIT 升级 -*-
+fitblk
+fit-check-sign
+dnsmasq-full
+firewall4
+ip-full
+ip-bridge
+tcpdump
+iperf3
+ethtool-full
+openssl-util
+zoneinfo-asia
+block-mount
