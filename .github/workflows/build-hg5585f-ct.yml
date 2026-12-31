@@ -111,7 +111,6 @@ jobs:
           key: ${{ steps.cachekeys.outputs.KEY }}
           restore-keys: |
             ${{ steps.cachekeys.outputs.PREFIX }}
-            hg5585f-ct-build-
 
       - name: Restore ccache & dl
         uses: actions/cache/restore@v4

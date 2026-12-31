@@ -100,14 +100,15 @@ EOF
     ;;
 
   prepare)
-    # 缓存恢复后把新检出源码的 mtime 调旧，避免 make 重建整个工具链
+    # 只把本次新检出源码/feeds 的 mtime 调旧到早于缓存产物；
+    # 缓存恢复出来的 build_dir/staging_dir 保留原相对时序（stamp 晚于产物），make 才会判定增量。
+    # 切勿再统一 touch 缓存里的 stamp，否则 staging 的 *_installed 会晚于 build 的 .built，整条链重编。
     OLD="2020-01-01 00:00:00 UTC"
     find "$ROOT" \
          -path "$ROOT/.git" -prune -o \
          -path "$ROOT/build_dir" -prune -o \
          -path "$ROOT/staging_dir" -prune -o \
          -exec touch -d "$OLD" {} + 2>/dev/null || true
-    find "$ROOT/build_dir/stamp" "$ROOT/staging_dir" -type f -exec touch {} + 2>/dev/null || true
     echo "  OK   cache mtime prepared"
     ;;
 
