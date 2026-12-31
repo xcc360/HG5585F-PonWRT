@@ -32,4 +32,11 @@ if ! install_once; then
   done
   install_once
 fi
-echo "  OK   编译依赖安装完成"
+# airoha-ponctl / airoha-pon-daemons 由 runner 自带 rustup stable 工具链编译，
+# 必须补上 aarch64-unknown-linux-musl 标准库，否则 cargo 报 E0463 (can't find crate for `core`)。
+command -v rustup >/dev/null || { echo "::error::runner 缺少 rustup" >&2; exit 1; }
+rustup target add aarch64-unknown-linux-musl
+rustup target list --installed | grep -qx aarch64-unknown-linux-musl \
+  || { echo "::error::rust target aarch64-unknown-linux-musl 安装失败" >&2; exit 1; }
+
+echo "  OK   编译依赖安装完成（含 rust aarch64-unknown-linux-musl target）"

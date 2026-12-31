@@ -42,7 +42,7 @@ packages-required.txt                    强制包清单（defconfig 后逐项�
 scripts/                                  7 个脚本，职责单一、无重复封装
   diy-part1.sh                           feeds.conf.default 调整（PON feeds 跟随 HEAD）
   diy-part2.sh                           feeds update/install + lang/rust 兼容层 + NPU 状态页 + xxmesh + 系统基线
-  wf-install-deps.sh                     编译依赖（apt 失败自动切清华源）
+  wf-install-deps.sh                     编译依赖（apt 失败自动切清华源 + rust aarch64 musl target）
   wf-clone-source.sh                     拉取上游（分支/SHA）+ WED/NPU 源码护栏
   wf-configure.sh                        单机型裁剪 + defconfig + 强制包/加速断言
   wf-build.sh                            make + 镜像负载断言 + SHA256
