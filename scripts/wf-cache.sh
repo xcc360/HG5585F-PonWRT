@@ -121,7 +121,7 @@ tok = os.environ['GH_TOKEN']
 api = 'https://api.github.com'
 # 每类缓存保留代数：仓库缓存配额 10GB，控制总量避免被 GitHub 自动淘汰
 keep = {'hg5585f-ct-tc-': 1, 'hg5585f-ct-pkg-': 1,
-        'hg5585f-ct-ccache-': 2, 'hg5585f-ct-dl-': 1,
+        'hg5585f-ct-ccache-': 1, 'hg5585f-ct-dl-': 1,
         'hg5585f-ct-build-': 0}
 caches = []
 page = 1
