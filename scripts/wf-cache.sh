@@ -18,35 +18,81 @@ emit() {
 
 case "$CMD" in
   key)
-    T=$(python3 - "$ROOT" <<'PY'
+    WS="$(cd "$(dirname "$0")/.." && pwd)"
+    read -r TC PKG <<EOF
+$(python3 - "$ROOT" "$WS" <<'PY'
 import hashlib, os, sys
-root = sys.argv[1]
-files = [
-    'include/gcc-version.mk',
-    'include/kernel-defaults.mk',
-    'toolchain/gcc/common.mk',
-    'toolchain/gcc/Makefile',
-    'toolchain/binutils/Makefile',
-    'toolchain/musl/Makefile',
-    'target/linux/airoha/Makefile',
-]
-h = hashlib.sha256()
-found = 0
-for rel in files:
+root, ws = sys.argv[1], sys.argv[2]
+
+def dir_hash(base, skip=()):
+    h = hashlib.sha256()
+    for dp, dns, fns in os.walk(base):
+        dns[:] = sorted(d for d in dns if d not in skip)
+        for fn in sorted(fns):
+            p = os.path.join(dp, fn)
+            rel = os.path.relpath(p, base)
+            h.update(rel.encode())
+            try:
+                with open(p, 'rb') as fh:
+                    h.update(hashlib.sha256(fh.read()).digest())
+            except OSError:
+                pass
+    return h.hexdigest()
+
+# 1) 工具链/host 缓存键：tools/ + toolchain/ 目录内容 + 版本相关包含文件
+tc = hashlib.sha256()
+for d in ('tools', 'toolchain'):
+    p = os.path.join(root, d)
+    if os.path.isdir(p):
+        tc.update(d.encode()); tc.update(dir_hash(p).encode())
+for rel in ('include/gcc-version.mk', 'include/kernel-defaults.mk', 'target/linux/airoha/Makefile'):
     p = os.path.join(root, rel)
     if os.path.isfile(p):
-        found += 1
-        h.update(rel.encode())
+        tc.update(rel.encode())
         with open(p, 'rb') as fh:
-            h.update(hashlib.sha256(fh.read()).digest())
-if not found:
-    h.update(os.environ.get('SOURCE_HASH', 'unknown').encode())
-print(h.hexdigest()[:12])
+            tc.update(hashlib.sha256(fh.read()).digest())
+
+# 2) target 包构建缓存键：上游源码 SHA + 本仓配置/脚本/首启文件 + xxmesh 输入
+pkg = hashlib.sha256()
+pkg.update(os.environ.get('SOURCE_HASH', 'unknown').encode())
+pkg.update(('enable_xxmesh=' + (os.environ.get('ENABLE_XXMESH') or 'true')).encode())
+pkg.update(('xxmesh_hash=' + os.environ.get('XXMESH_HASH', '')).encode())
+pkg.update(('npu_hash=' + os.environ.get('NPU_HASH', '')).encode())
+
+# feed 仓库跟随滚动 HEAD，必须把各 feed 实际 commit 计入 key，否则 feed 更新后
+# 旧 target 缓存会被误复用（mtime 已被 prepare 调旧，make 不会察觉变更）
+import subprocess
+feeds_dir = os.path.join(root, 'feeds')
+if os.path.isdir(feeds_dir):
+    for name in sorted(os.listdir(feeds_dir)):
+        d = os.path.join(feeds_dir, name)
+        if os.path.isdir(os.path.join(d, '.git')):
+            try:
+                rev = subprocess.check_output(['git', '-C', d, 'rev-parse', 'HEAD'],
+                                              stderr=subprocess.DEVNULL, timeout=10).decode().strip()
+                pkg.update(f'feed:{name}={rev}'.encode())
+            except Exception:
+                pass
+for rel in ('configs/hg5585f-ct.config', 'packages-required.txt'):
+    p = os.path.join(ws, rel)
+    if os.path.isfile(p):
+        pkg.update(rel.encode())
+        with open(p, 'rb') as fh:
+            pkg.update(hashlib.sha256(fh.read()).digest())
+for d in ('scripts', 'files'):
+    p = os.path.join(ws, d)
+    if os.path.isdir(p):
+        pkg.update(d.encode()); pkg.update(dir_hash(p).encode())
+
+print(tc.hexdigest()[:12], pkg.hexdigest()[:12])
 PY
 )
-    emit KEY "hg5585f-ct-build-${T}"
-    emit PREFIX "hg5585f-ct-build-${T}-"
-    emit CCACHE_KEY "hg5585f-ct-ccache-${T}"
+EOF
+    emit KEY "hg5585f-ct-tc-${TC}"
+    emit PREFIX "hg5585f-ct-tc-${TC}-"
+    emit PKG_KEY "hg5585f-ct-pkg-${PKG}"
+    emit PKG_PREFIX "hg5585f-ct-pkg-${PKG}-"
+    emit CCACHE_KEY "hg5585f-ct-ccache-${TC}"
     emit CCACHE_PREFIX "hg5585f-ct-ccache-"
     emit DL_KEY "hg5585f-ct-dl-$(date -u +%Y%W)"
     emit DL_PREFIX "hg5585f-ct-dl-"
@@ -72,7 +118,10 @@ import json, os, sys, urllib.request
 repo = sys.argv[1]
 tok = os.environ['GH_TOKEN']
 api = 'https://api.github.com'
-keep = {'hg5585f-ct-build-': 2, 'hg5585f-ct-ccache-': 2, 'hg5585f-ct-dl-': 1}
+# 每类缓存保留代数：仓库缓存配额 10GB，控制总量避免被 GitHub 自动淘汰
+keep = {'hg5585f-ct-tc-': 1, 'hg5585f-ct-pkg-': 1,
+        'hg5585f-ct-ccache-': 2, 'hg5585f-ct-dl-': 1,
+        'hg5585f-ct-build-': 0}
 caches = []
 page = 1
 while True:

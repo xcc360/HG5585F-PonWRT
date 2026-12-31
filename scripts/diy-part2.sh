@@ -54,6 +54,8 @@ echo "  OK   feeds ready"
 echo "=== 2/4 inject luci-app-airoha-npu ==="
 git clone -q --depth 1 -b main https://github.com/luanmuc/luci-app-airoha-npu.git "$TMP/npu"
 [ -f "$TMP/npu/Makefile" ] || { echo "::error::luci-app-airoha-npu 缺 Makefile" >&2; exit 1; }
+NPU_HASH=$(git -C "$TMP/npu" rev-parse HEAD)
+echo "NPU_HASH=$NPU_HASH" >> "${GITHUB_ENV:-/dev/null}"
 PODIR="$TMP/npu/po"
 if [ -f "$PODIR/zh_Hans/luci-app-airoha-npu.po" ]; then
   grep -q '^"Language:' "$PODIR/zh_Hans/luci-app-airoha-npu.po" || \

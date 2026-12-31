@@ -33,6 +33,12 @@
 
 产物：`ponwrt-airoha-an7581-fiberhome_hg5585f-ct-squashfs-sysupgrade-<YYYYMMDD-HHMM>.itb`，Release 正文附 SHA256。
 
+## 缓存与增量编译
+
+- 四类缓存：`tc-*`（tools + toolchain + host 工具链）、`pkg-*`（target 包与 rootfs）、ccache、dl。
+- `tc-*` 按 `tools/`、`toolchain/` 内容哈希匹配；`pkg-*` 按上游源码 SHA + 各 feed commit + 本仓配置/脚本/xxmesh/NPU 哈希**精确匹配**，任一变化自动退回全量编译，不会误用旧产物。
+- 缓存恢复后由 `wf-configure.sh` 调用 `wf-cache.sh prepare` 调旧源码 mtime、调新 stamp，OpenWrt 才会真正跳过已编译的工具链与包。
+
 ## 目录结构
 
 ```

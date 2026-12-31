@@ -7,6 +7,9 @@ WS="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
 PROFILE="${PROFILE:-fiberhome_hg5585f-ct}"
 cd "$ROOT"
 
+# 缓存恢复后把源码 mtime 调旧、stamp 调新，让缓存里的工具链/包产物真正被复用
+bash "$WS/scripts/wf-cache.sh" prepare "$ROOT"
+
 [ -s configs/an7581.config ] \
   || { echo "::error::上游 configs/an7581.config 不存在" >&2; exit 1; }
 [ -s "$WS/configs/hg5585f-ct.config" ] \

@@ -83,9 +83,18 @@ jobs:
           SOURCE_REF_INPUT: ${{ inputs.source_ref }}
         run: bash "$GITHUB_WORKSPACE/scripts/wf-clone-source.sh" "$BUILD_ROOT" "$SOURCE_REF_INPUT"
 
+      - name: Load feeds & inject board assets (diy-part1/2)
+        working-directory: ${{ env.BUILD_ROOT }}
+        env:
+          ENABLE_XXMESH: ${{ inputs.enable_xxmesh }}
+          XXMESH_REF_INPUT: ${{ inputs.xxmesh_ref }}
+        run: bash "$GITHUB_WORKSPACE/$DIY_P2_SH" "$BUILD_ROOT"
+
       - name: Compute cache keys
         id: cachekeys
         working-directory: ${{ env.BUILD_ROOT }}
+        env:
+          ENABLE_XXMESH: ${{ inputs.enable_xxmesh }}
         run: bash "$GITHUB_WORKSPACE/scripts/wf-cache.sh" key "$BUILD_ROOT"
 
       - name: Restore toolchain / build cache
@@ -116,12 +125,15 @@ jobs:
           key: ${{ steps.cachekeys.outputs.DL_KEY }}
           restore-keys: ${{ steps.cachekeys.outputs.DL_PREFIX }}
 
-      - name: Load feeds & inject board assets (diy-part1/2)
-        working-directory: ${{ env.BUILD_ROOT }}
-        env:
-          ENABLE_XXMESH: ${{ inputs.enable_xxmesh }}
-          XXMESH_REF_INPUT: ${{ inputs.xxmesh_ref }}
-        run: bash "$GITHUB_WORKSPACE/$DIY_P2_SH" "$BUILD_ROOT"
+      - name: Restore target build cache
+        id: restore_target
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ env.BUILD_ROOT }}/build_dir/target-*
+            ${{ env.BUILD_ROOT }}/staging_dir/target-*
+          key: ${{ steps.cachekeys.outputs.PKG_KEY }}-${{ github.run_id }}
+          restore-keys: ${{ steps.cachekeys.outputs.PKG_PREFIX }}
 
       - name: Configure (single device + WiFi offload assertions)
         working-directory: ${{ env.BUILD_ROOT }}
@@ -174,6 +186,15 @@ jobs:
           path: artifact/*.itb
           if-no-files-found: error
           retention-days: 30
+
+      - name: Save target build cache
+        if: ${{ !cancelled() && !inputs.test_only }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ env.BUILD_ROOT }}/build_dir/target-*
+            ${{ env.BUILD_ROOT }}/staging_dir/target-*
+          key: ${{ steps.cachekeys.outputs.PKG_KEY }}-${{ github.run_id }}
 
       - name: Upload build log (always)
         if: ${{ always() }}
