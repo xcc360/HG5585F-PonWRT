@@ -1,16 +1,11 @@
 #!/bin/sh
-# HG5585F-CT 首启 5G WiFi 默认值：国家码 CN、信道 149、频宽 HE40
-# 说明：
-#  - 本机原 auto/HE160 会自选 36–64，与 zmesh agent（中兴 E2637 5G 160MHz）完全同频；
-#    固定到 149/HE40 后两节点互不重叠。
-#  - 实测本驱动/regdb 下 149 起 HE80 会被 hostapd 拒绝（Hardware does not support
-#    configured channel），HE40 稳定可用，故默认 HE40。
-#  - 5G 加密统一为 psk2：过渡模式 sae-mixed + ieee80211w 会让部分老 5G 终端
-#    （如小爱 LX06）无法关联本机 5G。
+# HG5585F-CT 首启 5G WiFi 默认值：国家码 CN、信道 auto、频宽 HE160（不支持则回落 HE80）
+# 由 Enceka/Actions-OpenWrt-AN758X 的 96-wifi-5g-cn 适配而来。
 
 COUNTRY='CN'
-CHANNEL='149'
-HTMODE='HE40'
+CHANNEL='auto'
+HTMODE='HE160'
+FALLBACK='HE80'
 
 log() { logger -t wifi-5g "$@"; }
 
@@ -18,6 +13,14 @@ if [ ! -f /etc/config/wireless ]; then
   command -v wifi >/dev/null 2>&1 && wifi config >/dev/null 2>&1
 fi
 [ -f /etc/config/wireless ] || { log "未找到 /etc/config/wireless，跳过"; exit 0; }
+
+support_160() {
+  local phy="$1"
+  [ -n "$phy" ] || return 1
+  command -v iw >/dev/null 2>&1 || return 1
+  iw phy "$phy" info 2>/dev/null | grep -qE '160 MHz|80\+80 MHz' || return 1
+  return 0
+}
 
 changed=0
 for dev in $(uci -q show wireless | sed -n 's/^wireless\.\([A-Za-z0-9_-]*\)=wifi-device$/\1/p'); do
@@ -28,27 +31,19 @@ for dev in $(uci -q show wireless | sed -n 's/^wireless\.\([A-Za-z0-9_-]*\)=wifi
   [ -z "$band" ] && [ "$hwmode" = "11a" ] && is5g=1
   [ "$is5g" = "0" ] && continue
 
+  ht="$HTMODE"
+  phy="$(uci -q get wireless.$dev.phy 2>/dev/null)"
+  if [ -n "$phy" ] && ! support_160 "$phy"; then
+    ht="$FALLBACK"
+    log "$dev：未检测到 160MHz 能力，回落为 $ht"
+  fi
+
   uci -q set wireless.$dev.country="$COUNTRY"
   uci -q set wireless.$dev.country_ie='1'
   uci -q set wireless.$dev.channel="$CHANNEL"
-  uci -q set wireless.$dev.htmode="$HTMODE"
-  log "$dev：country=$COUNTRY channel=$CHANNEL htmode=$HTMODE"
+  uci -q set wireless.$dev.htmode="$ht"
+  log "$dev：country=$COUNTRY channel=$CHANNEL htmode=$ht"
   changed=1
-done
-
-# 5G AP 若为 sae-mixed，统一改为 psk2 并关闭强制 PMF
-for iface in $(uci -q show wireless | sed -n 's/^wireless\.\([A-Za-z0-9_-]*\)=wifi-iface$/\1/p'); do
-  dev="$(uci -q get wireless.$iface.device 2>/dev/null)"
-  [ -n "$dev" ] || continue
-  band="$(uci -q get wireless.$dev.band 2>/dev/null)"
-  [ "$band" = "5g" ] || continue
-  [ "$(uci -q get wireless.$iface.mode 2>/dev/null)" = "ap" ] || continue
-  enc="$(uci -q get wireless.$iface.encryption 2>/dev/null)"
-  case "$enc" in
-    *sae*) uci -q set wireless.$iface.encryption='psk2'
-           uci -q delete wireless.$iface.ieee80211w
-           log "$iface：加密 $enc -> psk2"; changed=1 ;;
-  esac
 done
 
 if [ "$changed" = "1" ]; then

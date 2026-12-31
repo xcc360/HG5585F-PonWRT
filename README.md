@@ -54,22 +54,15 @@ scripts/                                  7 个脚本，职责单一、无重复
   wf-build.sh                            make + 镜像负载断言 + SHA256
   wf-cache.sh                            缓存键/增量准备/过期缓存清理
   apk-keys/                              apk 公钥（单一副本）
-files/etc/uci-defaults/                  首启 LAN/DHCPv4、USB 自动挂载、5G CN/149/HE40/psk2、漫游纠偏 cron
-files/usr/sbin/zmesh-roam-kick           弱信号客户端强制纠偏（不支持 11v 的 IoT 用 deauth+封禁）
+files/etc/uci-defaults/                  首启 LAN/DHCPv4、USB 自动挂载、5G CN/HE160
 ```
-
-## zmesh 漫游要点
-
-- **非 11v 终端（小米 IoT / 老音箱）不吃 BTM**：zmesh 自动漫游只发 BTM，会被忽略（`btm_rejected` 涨、`btm_accepted` 为 0）。`pinned_node` 只写 UCI、zmeshd 不消费，绑定无实际效果。
-- **本机 5G 固定 ch149/HE40 + psk2**：上游默认 `auto/HE160` 会与中兴节点 5G 160MHz 同频；`sae-mixed` 还会让老 5G 终端连不上本机 5G（已由 `96-hg5585f-ct-wifi-5g-cn` 首启修正）。
-- **`zmesh-roam-kick`**：由 `97-hg5585f-ct-roam-kick` 安装为每分钟 cron。RSSI 低于 `RSSI_2G=-76` / `RSSI_5G=-78` 且连接满 `MIN_CONN=120s` 的客户端，在本机做 `del_client` deauth + 60s 封禁（中兴节点走 `zmesh-ctl node-action <al_mac> kick`），同一 MAC `COOLDOWN=600s` 内只踢一次。参数可在 `/etc/config/zmesh_roam` 覆盖。
 
 ## 修改速查
 
 | 想改什么 | 改哪里 |
 |---|---|
 | 预装软件包 / 内核选项 | `configs/hg5585f-ct.config` + `packages-required.txt` |
-| 首启默认配置（LAN/DHCP/USB/WiFi/漫游纠偏） | `files/etc/uci-defaults/` |
+| 首启默认配置（LAN/DHCP/USB/WiFi） | `files/etc/uci-defaults/` |
 | 时区/NTP/apk 公钥/软件源 | `scripts/diy-part2.sh` 第 4 段 + `scripts/apk-keys/` |
 | 额外第三方包 | `scripts/diy-part2.sh` 第 2/3 段 |
 | 缓存键与并行度 | `scripts/wf-cache.sh` |
