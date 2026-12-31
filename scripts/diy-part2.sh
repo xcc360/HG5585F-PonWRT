@@ -15,9 +15,25 @@ cd "$ROOT"
 echo "=== 1/4 feeds update & install ==="
 bash "$WS/scripts/diy-part1.sh"
 ./scripts/feeds update -a
+
+# immortalwrt/packages@3a9f8b5d ("rust: remove the Rust toolchain") 删除了
+# lang/rust/，而 pbs05/openwrt-pon-userspace 的 airoha-pon-daemons 硬 include
+# feeds/packages/lang/rust/rust-package.mk 并依赖 rust/host。仅补回该目录的
+# 7 个兼容文件，不锁定整个 packages feed（否则会丢 rtp2httpd 等包）。
+RUST_COMPAT_REV=54a8cd9fc5496dc330ee8c080c486e6cb498d229
+git init -q "$TMP/rust-compat"
+git -C "$TMP/rust-compat" remote add origin https://github.com/immortalwrt/packages.git
+git -C "$TMP/rust-compat" fetch -q --depth 1 origin "$RUST_COMPAT_REV"
+git -C "$TMP/rust-compat" checkout -q FETCH_HEAD
+[ -f "$TMP/rust-compat/lang/rust/rust-package.mk" ] \
+  || { echo "::error::rust 兼容层拉取失败" >&2; exit 1; }
+rm -rf feeds/packages/lang/rust
+cp -a "$TMP/rust-compat/lang/rust" feeds/packages/lang/rust
+echo "  OK   lang/rust compat from ${RUST_COMPAT_REV:0:12}"
+
 ./scripts/feeds install -a
 [ -f feeds/packages/lang/rust/rust-package.mk ] \
-  || { echo "::error::缺 rust-package.mk，airoha-pon-daemons 无法编译（检查 packages feed 锁定）" >&2; exit 1; }
+  || { echo "::error::缺 rust-package.mk，airoha-pon-daemons 无法编译" >&2; exit 1; }
 for p in luci-theme-argon luci-app-iptv luci-app-rtp2httpd tailscale; do
   found=0
   for mk in feeds/*/*/"$p"/Makefile feeds/*/"$p"/Makefile; do
