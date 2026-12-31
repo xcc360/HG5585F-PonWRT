@@ -15,6 +15,26 @@ kmod-nf-flow
 kmod-nf-conntrack-bridge
 kmod-tcp-bbr
 kmod-nft-fullcone
+# -*- USB 上网卡 / 虚拟网卡 / GRE / 常用加密算法 -*-
+kmod-mii
+kmod-usb-net
+kmod-usb-net-cdc-eem
+kmod-usb-net-cdc-ether
+kmod-usb-net-cdc-mbim
+kmod-usb-net-cdc-ncm
+kmod-usb-net-cdc-subset
+kmod-usb-net-rndis
+kmod-usb-wdm
+kmod-usb-acm
+kmod-veth
+kmod-gre
+kmod-iptunnel
+kmod-crypto-authenc
+kmod-crypto-cbc
+kmod-crypto-des
+kmod-crypto-md5
+kmod-crypto-sha256
+kmod-crypto-echainiv
 # -*- PON / 光模块 / IPTV -*-
 kmod-airoha-xpon
 kmod-airoha-pon-frontend

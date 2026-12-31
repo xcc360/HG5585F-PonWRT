@@ -1,7 +1,7 @@
 #!/bin/bash
 # P3TERX DIY part 2：feeds 更新安装、板级资产注入、系统基线（一处集中，便于阅读）
 #   1. diy-part1 + feeds update/install + 权限归一化
-#   2. AN7581 NPU LuCI 状态页（luanmuc/luci-app-airoha-npu）
+#   2. AN7581 NPU 状态页（Enceka/luci-app-airoha-npu）
 #   3. 可选 xxxpush/xxmesh（zmesh 默认 enabled=0，不接管预置 WiFi）
 #   4. 时区/NTP/LAN/apk 公钥/国内源/uci-defaults
 # 用法：bash "$GITHUB_WORKSPACE/scripts/diy-part2.sh" /mnt/build_wrt
@@ -52,16 +52,13 @@ done || true
 echo "  OK   feeds ready"
 
 echo "=== 2/4 inject luci-app-airoha-npu ==="
-git clone -q --depth 1 -b main https://github.com/luanmuc/luci-app-airoha-npu.git "$TMP/npu"
+git clone -q --depth 1 -b main https://github.com/Enceka/luci-app-airoha-npu.git "$TMP/npu"
 [ -f "$TMP/npu/Makefile" ] || { echo "::error::luci-app-airoha-npu 缺 Makefile" >&2; exit 1; }
+[ -s "$TMP/npu/po/zh_Hans/airoha-npu.po" ] || { echo "::error::luci-app-airoha-npu 缺简体中文 PO" >&2; exit 1; }
+grep -q '^"Language: zh_Hans' "$TMP/npu/po/zh_Hans/airoha-npu.po" \
+  || { echo "::error::luci-app-airoha-npu zh_Hans PO 缺 Language 头" >&2; exit 1; }
 NPU_HASH=$(git -C "$TMP/npu" rev-parse HEAD)
 echo "NPU_HASH=$NPU_HASH" >> "${GITHUB_ENV:-/dev/null}"
-PODIR="$TMP/npu/po"
-if [ -f "$PODIR/zh_Hans/luci-app-airoha-npu.po" ]; then
-  grep -q '^"Language:' "$PODIR/zh_Hans/luci-app-airoha-npu.po" || \
-    sed -i 's/^msgstr ""$/msgstr ""\n"Language: zh_Hans\\n"/' "$PODIR/zh_Hans/luci-app-airoha-npu.po"
-  mv "$PODIR/zh_Hans/luci-app-airoha-npu.po" "$PODIR/zh_Hans/airoha-npu.po"
-fi
 mkdir -p package/custom
 rm -rf package/custom/luci-app-airoha-npu
 cp -a "$TMP/npu" package/custom/luci-app-airoha-npu

@@ -71,4 +71,4 @@ files/etc/uci-defaults/                  首启 LAN/DHCPv4、USB 自动挂载、
 
 - 仅适配 **HG5585F-CT**。刷写前务必备份原厂 `factory` 分区（校准与身份数据）；PonWrt 的 UBI 布局与 Web 恢复依赖 [AN758x U-Boot](https://github.com/pbs05/uboot-an758x)。
 - 固件内置国内双镜像源（北大 ImmortalWrt 25.12-SNAPSHOT + 清华 OpenWrt 25.12.0），仅用于安装用户态包；`kmod-*` 与内核 ABI 绑定，必须使用同批固件内 packages。
-- 在用固件中的 `airoha-npu-audit`、`luci-app-airoha-npu` 等来自 Enceka 自定义包；本仓默认集成 `luci-app-airoha-npu`，`airoha-npu-audit` 可在刷机后按需单独安装 apk。
+- 在用固件中的 `luci-app-airoha-npu` 来自 [Enceka/luci-app-airoha-npu](https://github.com/Enceka/luci-app-airoha-npu)（本仓已集成 1.4.0）；`airoha-npu-audit` 依赖 Enceka 实验分支的 NPU 辅助核 / RX16 / PPE-DPI 内核补丁（不在 `pbs05/ponwrt` 上游），无法单独补齐，本仓不集成。
