@@ -72,9 +72,12 @@ echo "  OK   Argon 主题"
   || { echo "::error::镜像缺 LAN/DHCPv4 首启脚本" >&2; exit 1; }
 echo "  OK   LAN/DHCPv4 首启脚本"
 
-[ -s "$ROOTFS/usr/sbin/fitblk" ] \
-  || { echo "::error::镜像缺 FIT 升级工具 fitblk" >&2; exit 1; }
-echo "  OK   fitblk"
+# fitblk 由上游 CONFIG_MODULE_DEFAULT_fitblk=y 以 =m 编成 apk 模块（不直接烘进 rootfs），
+# 因此断言其 apk 产物存在，内含 /usr/sbin/fitblk 与 /lib/upgrade/fit.sh。
+FITBLK_APK=$(find bin -name 'fitblk_*.apk' 2>/dev/null | head -1)
+[ -n "$FITBLK_APK" ] \
+  || { echo "::error::未构建 FIT 升级工具 fitblk apk" >&2; exit 1; }
+echo "  OK   fitblk apk: ${FITBLK_APK##*/}"
 
 FW_SHA256=$(sha256sum "$WS/artifact/$FW_NAME" | cut -d' ' -f1)
 {
