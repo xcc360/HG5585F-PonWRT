@@ -40,7 +40,7 @@
 configs/hg5585f-ct.config                单机型差异配置（叠加在上游 configs/an7581.config 之上）
 packages-required.txt                    强制包清单（defconfig 后逐项断言）
 scripts/                                  7 个脚本，职责单一、无重复封装
-  diy-part1.sh                           feeds.conf.default 调整（PON feeds 跟随 HEAD）
+  diy-part1.sh                           feeds.conf.default 调整（packages 锁 rust 兼容版，PON feeds 跟随 HEAD）
   diy-part2.sh                           feeds update/install + NPU 状态页 + xxmesh + 系统基线
   wf-install-deps.sh                     编译依赖（apt 失败自动切清华源）
   wf-clone-source.sh                     拉取上游（分支/SHA）+ WED/NPU 源码护栏

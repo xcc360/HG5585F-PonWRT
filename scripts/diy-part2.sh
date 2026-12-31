@@ -16,6 +16,8 @@ echo "=== 1/4 feeds update & install ==="
 bash "$WS/scripts/diy-part1.sh"
 ./scripts/feeds update -a
 ./scripts/feeds install -a
+[ -f feeds/packages/lang/rust/rust-package.mk ] \
+  || { echo "::error::缺 rust-package.mk，airoha-pon-daemons 无法编译（检查 packages feed 锁定）" >&2; exit 1; }
 for p in luci-theme-argon luci-app-iptv luci-app-rtp2httpd tailscale; do
   found=0
   for mk in feeds/*/*/"$p"/Makefile feeds/*/"$p"/Makefile; do
