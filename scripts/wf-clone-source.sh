@@ -33,3 +33,21 @@ HASH=$(git rev-parse HEAD)
 [ "${#HASH}" -eq 40 ] || { echo "::error::SOURCE_HASH invalid" >&2; exit 1; }
 echo "SOURCE_HASH=$HASH" >> "${GITHUB_ENV:-/dev/null}"
 echo "  OK   upstream pbs05/ponwrt @$HASH"
+
+# 源码护栏：确认上游保留 HG5585F-CT 板级定义与 WED/MT7916 NPU WiFi 加速
+echo "STEP: verify board definition & WiFi offload baseline"
+for f in \
+  target/linux/airoha/dts/an7581-fiberhome-hg5585f-ct.dts \
+  target/linux/airoha/dts/an7581-fiberhome-hg5585f-ct-common.dtsi \
+  target/linux/airoha/dts/an7581-mt7916-npu.dtsi \
+  package/firmware/airoha-en7581-mt7916-npu-firmware/Makefile \
+  target/linux/airoha/patches-6.18/990-02-net-airoha-add-AN7581-WED-support.patch \
+  target/linux/airoha/patches-6.18/994-net-airoha-npu-mt7916-98k-rx-compat.patch \
+  target/linux/airoha/patches-6.18/998-10-net-airoha-add-direct-intra-bss-ppe-offload.patch; do
+  [ -s "$f" ] || { echo "::error::上游缺少必需文件: $f" >&2; exit 1; }
+done
+grep -qF 'define Device/fiberhome_hg5585f-ct' target/linux/airoha/image/an7581.mk \
+  || { echo "::error::上游缺 fiberhome_hg5585f-ct 板级定义" >&2; exit 1; }
+grep -qF 'airoha,wed = <&wed0>, <&wed1>' target/linux/airoha/dts/an7581-mt7916-npu.dtsi \
+  || { echo "::error::上游缺 WED0/WED1 定义" >&2; exit 1; }
+echo "  OK   WED/MT7916 NPU offload baseline"

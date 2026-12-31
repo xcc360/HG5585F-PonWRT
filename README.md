@@ -39,20 +39,14 @@
 .github/workflows/build-hg5585f-ct.yml   唯一构建入口
 configs/hg5585f-ct.config                单机型差异配置（叠加在上游 configs/an7581.config 之上）
 packages-required.txt                    强制包清单（defconfig 后逐项断言）
-scripts/
-  diy-part1.sh                           feeds 更新前钩子
-  diy-part2.sh                           feeds 安装后资产注入
-  apply-system.sh                        时区/NTP/LAN/apk 公钥/国内源/uci-defaults
-  wf-add-custom-packages.sh              注入 luanmuc/luci-app-airoha-npu（含 zh-cn PO 改名）
-  wf-add-xxmesh.sh                       可选注入 xxxpush/xxmesh
+scripts/                                  7 个脚本，职责单一、无重复封装
+  diy-part1.sh                           feeds.conf.default 调整（PON feeds 跟随 HEAD）
+  diy-part2.sh                           feeds update/install + NPU 状态页 + xxmesh + 系统基线
   wf-install-deps.sh                     编译依赖（apt 失败自动切清华源）
-  wf-clone-source.sh                     拉取上游（支持分支或 SHA）
-  wf-verify-source.sh                    源码护栏（WED/NPU 补丁、DTS、profile）
-  wf-feeds-update.sh / wf-feeds.sh       feeds update/install + 权限归一化
-  wf-configure.sh                        单机型裁剪 + defconfig + 强制包断言
+  wf-clone-source.sh                     拉取上游（分支/SHA）+ WED/NPU 源码护栏
+  wf-configure.sh                        单机型裁剪 + defconfig + 强制包/加速断言
   wf-build.sh                            make + 镜像负载断言 + SHA256
   wf-cache.sh                            缓存键/增量准备/过期缓存清理
-  wf-release-body.sh                     Release 正文
   apk-keys/                              apk 公钥（单一副本）
 files/etc/uci-defaults/                  首启 LAN/DHCPv4、USB 自动挂载、5G CN/HE160
 ```
@@ -63,8 +57,8 @@ files/etc/uci-defaults/                  首启 LAN/DHCPv4、USB 自动挂载、
 |---|---|
 | 预装软件包 / 内核选项 | `configs/hg5585f-ct.config` + `packages-required.txt` |
 | 首启默认配置（LAN/DHCP/USB/WiFi） | `files/etc/uci-defaults/` |
-| 时区/NTP/apk 公钥/软件源 | `scripts/apply-system.sh` + `scripts/apk-keys/` |
-| 额外第三方包 | `scripts/wf-add-custom-packages.sh` |
+| 时区/NTP/apk 公钥/软件源 | `scripts/diy-part2.sh` 第 4 段 + `scripts/apk-keys/` |
+| 额外第三方包 | `scripts/diy-part2.sh` 第 2/3 段 |
 | 缓存键与并行度 | `scripts/wf-cache.sh` |
 
 ## 刷机与软件源提醒

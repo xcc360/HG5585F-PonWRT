@@ -72,6 +72,10 @@ echo "  OK   Argon 主题"
   || { echo "::error::镜像缺 LAN/DHCPv4 首启脚本" >&2; exit 1; }
 echo "  OK   LAN/DHCPv4 首启脚本"
 
+[ -s "$ROOTFS/usr/sbin/fitblk" ] \
+  || { echo "::error::镜像缺 FIT 升级工具 fitblk" >&2; exit 1; }
+echo "  OK   fitblk"
+
 FW_SHA256=$(sha256sum "$WS/artifact/$FW_NAME" | cut -d' ' -f1)
 {
   echo "FW_NAME=$FW_NAME"

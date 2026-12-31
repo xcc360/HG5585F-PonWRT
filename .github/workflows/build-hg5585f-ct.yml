@@ -1,33 +1,22 @@
-#
-# https://github.com/xcc360/HG5585F-PonWRT
-#
-# File: .github/workflows/build-hg5585f-ct.yml
-# Description: FiberHome HG5585F-CT (AN7581) single-device PonWrt firmware builder
-#
-# 上游源码：pbs05/ponwrt（滚动 HEAD，可填 ref/SHA 复现）
-# CI 结构参照 P3TERX/Actions-OpenWrt 与 xcc360/PT1570-R10-Actions：
-#   集中 env 参数 + diy-part1.sh（feeds 更新前）/ diy-part2.sh（feeds 安装后）
-#   两段钩子 + 配置/包清单/断言分离，固定单机型 fiberhome_hg5585f-ct。
-#
-
+# HG5585F-CT 单机型 PonWrt 云编译（上游 pbs05/ponwrt）
+# 规范：集中 env + diy-part1.sh（feeds 定义）/ diy-part2.sh（注入与基线）两段钩子；
+# 配置/强制包/断言分离，固定唯一设备 fiberhome_hg5585f-ct。
 name: Build HG5585F-CT PonWrt
 run-name: HG5585F-CT ${{ inputs.test_only && '(config check)' || '(firmware)' }} @${{ inputs.source_ref || 'HEAD' }}
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/build-hg5585f-ct.yml'
+    branches: [main]
+    paths: ['.github/workflows/build-hg5585f-ct.yml']
   workflow_dispatch:
     inputs:
       source_ref:
-        description: '上游 pbs05/ponwrt 分支或 40 位 SHA（留空 = 滚动 HEAD）'
+        description: '上游 pbs05/ponwrt 分支或 40 位 SHA（留空 = HEAD）'
         required: false
         default: ''
         type: string
       enable_xxmesh:
-        description: '集成 xxxpush/xxmesh（zmesh 默认 enabled=0，不接管预置 WiFi）'
+        description: '集成 xxxpush/xxmesh（默认 enabled=0，不接管 WiFi）'
         required: false
         default: true
         type: boolean
@@ -37,12 +26,12 @@ on:
         default: ''
         type: string
       test_only:
-        description: '仅验证源码护栏、资产注入与 defconfig，并上传 Config-final.txt（不出包）'
+        description: '只校验配置并上传 Config-final.txt，不编译'
         required: false
         default: true
         type: boolean
       create_release:
-        description: '正式出包后发布 GitHub Release'
+        description: '出包后发布 GitHub Release'
         required: false
         default: false
         type: boolean
@@ -51,7 +40,6 @@ permissions:
   contents: write
   actions: write
 
-# 集中可调参数（P3TERX/Actions-OpenWrt 约定）
 env:
   BUILD_ROOT: /mnt/build_wrt
   UPSTREAM_REPO: https://github.com/pbs05/ponwrt.git
@@ -79,27 +67,21 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Free disk space
+      - name: Free disk space & install dependencies
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
                       /usr/local/share/boost /usr/share/swift
           sudo apt-get clean
           sudo mkdir -p "$BUILD_ROOT"
           sudo chown "$USER:$USER" "$BUILD_ROOT"
+          bash "$GITHUB_WORKSPACE/scripts/wf-install-deps.sh"
           df -h / /mnt
 
-      - name: Install build dependencies
-        run: bash "$GITHUB_WORKSPACE/scripts/wf-install-deps.sh"
-
-      - name: Clone upstream pbs05/ponwrt
+      - name: Clone upstream & verify WED/MT7916 NPU baseline
         working-directory: ${{ env.BUILD_ROOT }}
         env:
           SOURCE_REF_INPUT: ${{ inputs.source_ref }}
         run: bash "$GITHUB_WORKSPACE/scripts/wf-clone-source.sh" "$BUILD_ROOT" "$SOURCE_REF_INPUT"
-
-      - name: Verify upstream baseline (WED / MT7916 NPU offload / single profile)
-        working-directory: ${{ env.BUILD_ROOT }}
-        run: bash "$GITHUB_WORKSPACE/scripts/wf-verify-source.sh" "$BUILD_ROOT"
 
       - name: Compute cache keys
         id: cachekeys
@@ -107,7 +89,6 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/wf-cache.sh" key "$BUILD_ROOT"
 
       - name: Restore toolchain / build cache
-        id: restore_build_cache
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -118,17 +99,14 @@ jobs:
             ${{ env.BUILD_ROOT }}/staging_dir/hostpkg
             ${{ env.BUILD_ROOT }}/staging_dir/toolchain
           key: ${{ steps.cachekeys.outputs.KEY }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ steps.cachekeys.outputs.PREFIX }}
+          restore-keys: ${{ steps.cachekeys.outputs.PREFIX }}
 
-      - name: Restore ccache
-        id: restore_ccache
+      - name: Restore ccache & dl
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.BUILD_ROOT }}/.ccache
           key: ${{ steps.cachekeys.outputs.CCACHE_KEY }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ steps.cachekeys.outputs.CCACHE_PREFIX }}
+          restore-keys: ${{ steps.cachekeys.outputs.CCACHE_PREFIX }}
 
       - name: Restore dl cache
         id: restore_dl
@@ -136,18 +114,10 @@ jobs:
         with:
           path: ${{ env.BUILD_ROOT }}/dl
           key: ${{ steps.cachekeys.outputs.DL_KEY }}
-          restore-keys: |
-            ${{ steps.cachekeys.outputs.DL_PREFIX }}
+          restore-keys: ${{ steps.cachekeys.outputs.DL_PREFIX }}
 
-      - name: Load custom feeds (diy-part1.sh)
+      - name: Load feeds & inject board assets (diy-part1/2)
         working-directory: ${{ env.BUILD_ROOT }}
-        run: bash "$GITHUB_WORKSPACE/scripts/wf-feeds-update.sh" "$GITHUB_WORKSPACE/$DIY_P1_SH"
-
-      - name: Install feeds and apply fixes
-        working-directory: ${{ env.BUILD_ROOT }}
-        run: bash "$GITHUB_WORKSPACE/scripts/wf-feeds.sh"
-
-      - name: Inject board assets and system baseline (diy-part2.sh)
         env:
           ENABLE_XXMESH: ${{ inputs.enable_xxmesh }}
           XXMESH_REF_INPUT: ${{ inputs.xxmesh_ref }}
@@ -156,9 +126,6 @@ jobs:
       - name: Configure (single device + WiFi offload assertions)
         working-directory: ${{ env.BUILD_ROOT }}
         run: bash "$GITHUB_WORKSPACE/scripts/wf-configure.sh" "$BUILD_ROOT"
-
-      - name: Prepare restored cache for incremental build
-        run: BOARD="$PROFILE" bash "$GITHUB_WORKSPACE/scripts/wf-cache.sh" prepare "$BUILD_ROOT"
 
       - name: Upload Config-final.txt (test_only)
         if: ${{ inputs.test_only }}
@@ -174,19 +141,12 @@ jobs:
         working-directory: ${{ env.BUILD_ROOT }}
         run: |
           set -o pipefail
-          JOBS=$(nproc)
-          LOG="$GITHUB_WORKSPACE/toolchain-build.log"
-          : > "$LOG"
-          if make -j"$JOBS" toolchain/compile 2>&1 | tee -a "$LOG"; then
+          LOG="$GITHUB_WORKSPACE/toolchain-build.log"; : > "$LOG"
+          if make -j"$(nproc)" toolchain/compile 2>&1 | tee -a "$LOG"; then
             echo "TOOLCHAIN_PARALLEL_OK=True"
           else
             echo "::warning::toolchain 并行构建失败，改用 -j1 V=s 重试"
-            if ! make -j1 V=s toolchain/compile 2>&1 | tee -a "$LOG"; then
-              echo "::group::TOOLCHAIN BUILD FAILED - last 120 lines"
-              tail -n 120 "$LOG"
-              echo "::endgroup::"
-              exit 1
-            fi
+            make -j1 V=s toolchain/compile 2>&1 | tee -a "$LOG" || { tail -n 120 "$LOG"; exit 1; }
           fi
 
       - name: Save toolchain / build cache
@@ -202,7 +162,7 @@ jobs:
             ${{ env.BUILD_ROOT }}/staging_dir/toolchain
           key: ${{ steps.cachekeys.outputs.KEY }}-${{ github.run_id }}
 
-      - name: Build firmware and verify image
+      - name: Build firmware & verify image
         if: ${{ !inputs.test_only }}
         run: bash "$GITHUB_WORKSPACE/scripts/wf-build.sh" "$BUILD_ROOT"
 
@@ -241,19 +201,24 @@ jobs:
       - name: Prune stale caches
         if: ${{ !cancelled() && !inputs.test_only }}
         env:
-          BOARD: ${{ env.PROFILE }}
           GH_TOKEN: ${{ github.token }}
         run: BOARD="$PROFILE" bash "$GITHUB_WORKSPACE/scripts/wf-cache.sh" prune
 
-      - name: Generate release body
-        if: ${{ !inputs.test_only && inputs.create_release }}
-        run: bash "$GITHUB_WORKSPACE/scripts/wf-release-body.sh" release.txt
-
       - name: Publish release
         if: ${{ !inputs.test_only && inputs.create_release }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.FW_STEM }}
-          name: ${{ env.FW_STEM }}
-          files: artifact/*.itb
-          body_path: release.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release.txt <<EOF
+          ## FiberHome HG5585F-CT PonWrt（单机型自用）
+          - 源码上游：\`pbs05/ponwrt\` @ \`${SOURCE_HASH:-HEAD}\`
+          - 固件文件：\`${FW_NAME:-}\`
+          - SHA256：\`${FW_SHA256:-}\`
+          - 构建时间：$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M CST')
+
+          WiFi 加速：上游 WED + MT7916 98K RX-only NPU + intra-BSS PPE offload；
+          启动后 \`dmesg | grep -iE 'wed|npu|mt7916'\` 可确认。
+          刷机前请备份原厂 \`factory\` 分区；\`kmod-*\` 请使用同批固件内 packages。
+          EOF
+          gh release create "$FW_STEM" artifact/*.itb --title "$FW_STEM" --notes-file release.txt || \
+            gh release upload "$FW_STEM" artifact/*.itb --clobber

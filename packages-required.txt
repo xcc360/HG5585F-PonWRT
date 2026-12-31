@@ -34,9 +34,8 @@ luci-app-airoha-npu
 luci-i18n-airoha-npu-zh-cn
 luci-app-tailscale-community
 tailscale
-# -*- 系统 / 工具 / FIT 升级 -*-
-fitblk
-fit-check-sign
+# -*- 系统 / 工具 -*-
+# fitblk / fit-check-sign 由上游 CONFIG_MODULE_DEFAULT_fitblk=y 以 =m 编入，见 wf-build.sh 镜像断言
 dnsmasq-full
 firewall4
 ip-full

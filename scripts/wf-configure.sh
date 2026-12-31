@@ -20,11 +20,7 @@ apply_config_sources() {
   cat "$WS/configs/hg5585f-ct.config" >> .config
 }
 
-echo "STEP: defconfig (pass 1 / 2)"
-apply_config_sources
-make defconfig
-
-echo "STEP: defconfig (pass 2 / 2)"
+echo "STEP: defconfig"
 apply_config_sources
 make defconfig
 
