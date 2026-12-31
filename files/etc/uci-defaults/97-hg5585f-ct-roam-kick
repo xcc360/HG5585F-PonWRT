@@ -1,0 +1,12 @@
+#!/bin/sh
+# 安装弱信号纠偏脚本的 cron 任务（每分钟检查一次）
+[ -x /usr/sbin/zmesh-roam-kick ] || exit 0
+
+mkdir -p /etc/crontabs
+touch /etc/crontabs/root
+grep -q 'zmesh-roam-kick' /etc/crontabs/root 2>/dev/null \
+  || echo '* * * * * /usr/sbin/zmesh-roam-kick' >> /etc/crontabs/root
+
+/etc/init.d/cron enable 2>/dev/null
+/etc/init.d/cron restart 2>/dev/null
+exit 0

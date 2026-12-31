@@ -1,0 +1,82 @@
+#!/bin/sh
+# zmesh-roam-kick — 弱信号客户端强制纠偏（面向不支持 802.11v 的老设备）
+#
+# 背景：小米 IoT、老音箱等设备忽略 zmesh 的 BTM 引导，会长时间滞留在弱信号节点上。
+# 本脚本周期性检查各节点客户端 RSSI，低于阈值且已稳定连接较久的，就在其当前节点
+# 做 deauth + 较长封禁（本机 60s），迫使其重新扫描并关联到信号更好的节点。
+# 同一 MAC 在 COOLDOWN 秒内只踢一次，避免来回抖动。
+#
+# 用法：zmesh-roam-kick [-n]      -n = 只打印不执行
+# 阈值可用环境变量或 /etc/config/zmesh_roam 覆盖：
+#   RSSI_2G=-76 RSSI_5G=-78 MIN_CONN=120 COOLDOWN=600 BAN_MS=60000
+
+STATE=/tmp/zmesh-roam-kick
+RSSI_2G=${RSSI_2G:--76}
+RSSI_5G=${RSSI_5G:--78}
+MIN_CONN=${MIN_CONN:-120}
+COOLDOWN=${COOLDOWN:-600}
+BAN_MS=${BAN_MS:-60000}
+
+DRY=0
+[ "$1" = "-n" ] && DRY=1
+
+[ -f /etc/config/zmesh_roam ] && . /etc/config/zmesh_roam
+
+mkdir -p "$STATE" 2>/dev/null
+NOW=$(date +%s)
+
+kick() { # $1=local|zte  $2=ifname|al_mac  $3=mac  $4=rssi  $5=2.4G|5G
+	mac=$3
+	lim=$RSSI_2G
+	[ "$5" = "5G" ] && lim=$RSSI_5G
+	[ "${4:-0}" -gt "$lim" ] && return 0
+
+	lastf="$STATE/$mac"
+	last=0
+	[ -f "$lastf" ] && last=$(cat "$lastf" 2>/dev/null)
+	[ "${last:-0}" -gt 0 ] && [ $((NOW - last)) -lt "$COOLDOWN" ] && return 0
+
+	if [ "$DRY" = 1 ]; then
+		echo "DRY kick $1 $2 $mac rssi=$4 band=$5"
+		return 0
+	fi
+	if [ "$1" = local ]; then
+		ubus call "hostapd.$2" del_client "{\"addr\":\"$mac\",\"reason\":5,\"deauth\":true,\"ban_time\":$BAN_MS}" >/dev/null 2>&1
+	else
+		zmesh-ctl node-action "$2" kick "{\"sta_mac\":\"$mac\"}" >/dev/null 2>&1
+	fi
+	echo "$NOW" > "$lastf"
+	logger -t zmesh-roam-kick "kick $1/$2 $mac rssi=$4 band=$5"
+}
+
+# 1) 本机两个射频
+for dev in phy0-ap0 phy1-ap0; do
+	band=2.4G
+	[ "$dev" = phy1-ap0 ] && band=5G
+	iw dev "$dev" station dump 2>/dev/null | awk '
+		/^Station/ { mac = $2 }
+		$1 == "signal:" { sig = $2 }
+		$1 == "connected" && $2 == "time:" { printf "%s %s %s\n", mac, sig, $3 }
+	' | while read -r mac sig ct; do
+		[ -z "$mac" ] && continue
+		[ "${ct:-0}" -lt "$MIN_CONN" ] 2>/dev/null && continue
+		kick local "$dev" "$mac" "${sig:-0}" "$band"
+	done
+done
+
+# 2) zmesh agent 节点（当前单 agent：中兴 E2637；多节点时取第一个 al_mac）
+AL=$(zmesh-ctl nodes 2>/dev/null | jsonfilter -e '@.result.nodes[0].al_mac' 2>/dev/null)
+if [ -n "$AL" ]; then
+	zmesh-ctl nodes 2>/dev/null | jsonfilter -e '@.result.nodes[0].clients[*]' 2>/dev/null | while IFS= read -r line; do
+		mac=$(printf '%s' "$line" | sed -n 's/.*"mac": *"\([^"]*\)".*/\1/p')
+		band=$(printf '%s' "$line" | sed -n 's/.*"band": *"\([^"]*\)".*/\1/p')
+		sig=$(printf '%s' "$line" | sed -n 's/.*"signal": *\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+		on=$(printf '%s' "$line" | sed -n 's/.*"online_sec": *\([0-9][0-9]*\).*/\1/p')
+		[ -z "$mac" ] && continue
+		[ "${on:-0}" -lt "$MIN_CONN" ] 2>/dev/null && continue
+		b=2.4G
+		[ "$band" = 5G ] && b=5G
+		kick zte "$AL" "$mac" "${sig:-0}" "$b"
+	done
+fi
+exit 0
