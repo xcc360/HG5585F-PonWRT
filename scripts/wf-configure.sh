@@ -69,6 +69,11 @@ echo "  OK   ${#PKGS[@]} required packages enabled"
 echo "STEP: assert WiFi offload and conflict guards"
 grep -q '^CONFIG_PACKAGE_airoha-en7581-mt7916-npu-firmware=y$' .config \
   || { echo "::error::MT7916 NPU 固件未启用（WiFi 加速缺失）" >&2; exit 1; }
+for opt in AIROHA_MT7916_TDMA_LENGTH_GUARD AIROHA_MT7916_PIPELINE_ORDER \
+           AIROHA_MT7916_TDMA_ENQUEUE_LOCK AIROHA_MT7916_TDMA_RETRY_DEDUP; do
+  grep -q "^CONFIG_${opt}=y$" .config \
+    || { echo "::error::${opt} 未启用（MT7916 NPU 固件 v6 需要）" >&2; exit 1; }
+done
 grep -q '^CONFIG_PACKAGE_airoha-en7581-npu-firmware=y$' .config \
   || { echo "::error::EN7581 NPU 固件未启用" >&2; exit 1; }
 ! grep -q '^CONFIG_PACKAGE_airoha-en7581-mt7996-npu-firmware=y$' .config \

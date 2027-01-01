@@ -55,6 +55,7 @@ for rel in ('include/gcc-version.mk', 'include/kernel-defaults.mk', 'target/linu
 # 2) target 包构建缓存键：上游源码 SHA + 本仓配置/脚本/首启文件 + xxmesh 输入
 pkg = hashlib.sha256()
 pkg.update(os.environ.get('SOURCE_HASH', 'unknown').encode())
+pkg.update(('overlay_hash=' + os.environ.get('OVERLAY_HASH', '')).encode())
 pkg.update(('enable_xxmesh=' + (os.environ.get('ENABLE_XXMESH') or 'true')).encode())
 pkg.update(('xxmesh_hash=' + os.environ.get('XXMESH_HASH', '')).encode())
 pkg.update(('npu_hash=' + os.environ.get('NPU_HASH', '')).encode())

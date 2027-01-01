@@ -45,6 +45,15 @@ for fw in en7581_npu_rv32.bin en7581_npu_data.bin en7581_MT7916_npu_rv32.bin en7
     || { echo "::error::镜像缺 NPU/WiFi 加速固件 $fw" >&2; exit 1; }
   echo "  OK   firmware: $fw"
 done
+# NPU 固件 v6：256 KiB 且 0x3f53c 处为 TRY1 标记（retry-dedup）
+python3 - "$ROOTFS/lib/firmware/airoha/en7581_MT7916_npu_rv32.bin" <<'PY' \
+  || { echo "::error::MT7916 NPU 固件不是 v6（尺寸或 TRY1 标记不符）" >&2; exit 1; }
+import sys
+d = open(sys.argv[1], 'rb').read()
+if len(d) != 0x40000 or d[0x3f53c:0x3f540] != b'TRY1':
+    raise SystemExit(1)
+PY
+echo "  OK   MT7916 NPU firmware v6 (TRY1 retry-dedup)"
 
 for k in openwrt-snapshots.pem immortalwrt-25.12.pem openwrt-25.12.pem; do
   [ -s "$ROOTFS/etc/apk/keys/$k" ] \

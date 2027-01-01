@@ -17,6 +17,8 @@
 
 本仓在 `configs/hg5585f-ct.config` 中额外打开 `airoha-en7581-mt7916-npu-firmware=y`（上游全量配置默认未选），并配合 `airoha-en7581-npu-firmware`、`kmod-mt7915e`、`wpad-openssl`、`kmod-nft-offload` 等。开机后可用 `dmesg | grep -iE 'wed|npu|mt7916'` 验证 WED 与 NPU 初始化。
 
+NPU 固件已升至 **v6**：`wf-clone-source.sh` 在上游之上叠加 [Enceka/ponwrt](https://github.com/Enceka/ponwrt) `wifi/pbs05-retry-fixes` 的 5 个固定提交（不改上游分支）——内核补丁 `999-05` 暴露 TRY1 generation 表、mt76 补丁 `144/146/147`，以及 NPU 固件包 v6（编译期用 `riscv64-unknown-elf-gcc` 生成 TDMA 接收重传去重过滤器；镜像内 `en7581_MT7916_npu_rv32.bin` 为 256 KiB 且 `0x3f53c` 处带 `TRY1` 标记，由 `wf-build.sh` 断言）。
+
 ## 构建方式
 
 1. 打开 Actions → **Build HG5585F-CT PonWrt** → `Run workflow`。
@@ -48,8 +50,8 @@ packages-required.txt                    强制包清单（defconfig 后逐项�
 scripts/                                  7 个脚本，职责单一、无重复封装
   diy-part1.sh                           feeds.conf.default 调整（PON feeds 跟随 HEAD）
   diy-part2.sh                           feeds update/install + lang/rust 兼容层 + NPU 状态页 + xxmesh + 系统基线
-  wf-install-deps.sh                     编译依赖（apt 失败自动切清华源 + rust aarch64 musl target）
-  wf-clone-source.sh                     拉取上游（分支/SHA）+ WED/NPU 源码护栏
+  wf-install-deps.sh                     编译依赖（apt 失败自动切清华源 + rust aarch64 musl target + riscv64 裸机工具链）
+  wf-clone-source.sh                     拉取上游（分支/SHA）+ NPU 固件 v6 重传修复叠加 + WED/NPU 源码护栏
   wf-configure.sh                        单机型裁剪 + defconfig + 强制包/加速断言
   wf-build.sh                            make + 镜像负载断言 + SHA256
   wf-cache.sh                            缓存键/增量准备/过期缓存清理
@@ -65,6 +67,7 @@ files/etc/uci-defaults/                  首启 LAN/DHCPv4、USB 自动挂载、
 | 首启默认配置（LAN/DHCP/USB/WiFi） | `files/etc/uci-defaults/` |
 | 时区/NTP/apk 公钥/软件源 | `scripts/diy-part2.sh` 第 4 段 + `scripts/apk-keys/` |
 | 额外第三方包 | `scripts/diy-part2.sh` 第 2/3 段 |
+| MT7916 NPU 固件 / 重传修复版本 | `scripts/wf-clone-source.sh`（固定 Enceka 提交列表） |
 | 缓存键与并行度 | `scripts/wf-cache.sh` |
 
 ## 刷机与软件源提醒

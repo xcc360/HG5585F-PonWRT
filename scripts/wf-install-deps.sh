@@ -4,7 +4,7 @@ set -e
 
 PKGS="asciidoc autoconf automake autopoint binutils bison build-essential \
   bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk \
-  gettext git g++-multilib gcc-multilib gperf help2man intltool \
+  gettext git gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf g++-multilib gcc-multilib gperf help2man intltool \
   libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev \
   libmpfr-dev libncurses-dev libpython3-dev libreadline-dev libssl-dev \
   libtool libyaml-dev lld llvm ninja-build p7zip-full patch pkgconf \
@@ -39,4 +39,9 @@ rustup target add aarch64-unknown-linux-musl
 rustup target list --installed | grep -qx aarch64-unknown-linux-musl \
   || { echo "::error::rust target aarch64-unknown-linux-musl 安装失败" >&2; exit 1; }
 
-echo "  OK   编译依赖安装完成（含 rust aarch64-unknown-linux-musl target）"
+# MT7916 NPU 固件 v6 的 TDMA 重传过滤器在编译期用 RV32 裸机工具链生成代码
+for t in riscv64-unknown-elf-gcc riscv64-unknown-elf-nm riscv64-unknown-elf-objcopy; do
+  command -v "$t" >/dev/null || { echo "::error::缺少 $t（NPU 固件 v6 编译需要）" >&2; exit 1; }
+done
+
+echo "  OK   编译依赖安装完成（含 rust aarch64 musl target 与 riscv64 裸机工具链）"
